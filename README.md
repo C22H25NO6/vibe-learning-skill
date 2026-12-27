@@ -12,6 +12,7 @@
 | `scripts/vibe-ask-multi.mjs` | 无头浏览器逐条提问并等回答写完、截图的脚本（预生成带图问答用） |
 | `setup/vibe-learning/serve.mjs` | Vibe Learning 服务端（增加了 DSH 后端：默认走 `dsh --profile vibe --json`，`VIBE_LEARNING_AGENT=claude` 可退回原后端） |
 | `setup/vibe-learning/platform.mjs` | 平台适配（DSH CLI 查找、`dshEnvironment` 等） |
+| `setup/vibe-learning/template.html` | 学习页模板（页面文案改成 DeepSeek/DSH、错误提示更新） |
 | `setup/dsh-profile-vibe/` | DSH 的 `vibe` profile（headless 模板 + 凭据恢复 + 学习 tutor 人设 + 工具裁剪） |
 
 ## 前置要求
