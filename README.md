@@ -2,7 +2,7 @@
 
 把一份资料（PDF、图片、DOCX、文本或一个主题）做成 **Vibe Learning** 可交互学习项目：一问一答、每答配一张 AI 画的 SVG 图、有先后的事分页边讲边画，可选中文字追问、加备注、做复述。完成后自动在浏览器弹出项目页。
 
-本仓库是给 **DSH（DeepSeek Harness）** 用的 skill 包，**已自带 Vibe Learning 程序**和让页面走 DSH 后端（`dsh --profile vibe --json`）的配置，不依赖 Claude Code，也不改 DSH 本体。
+本仓库是给 **DSH（DeepSeek Harness）** 用的 skill 包，**已自带 Vibe Learning 程序**和让页面走 DSH 后端（`dsh --profile vibe --json`）的配置，不依赖 Claude Code，也不改 DSH 本体。自带程序基于原作 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 及其 Windows 适配分支 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)（均 MIT）修改；与上游的对比记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ## 仓库内容
 
@@ -89,4 +89,4 @@ node "$app\serve.mjs" stop     # 关掉服务
 
 ## 许可
 
-MIT。本项目沿用原作 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 MIT License（见 `LICENSE`，Copyright (c) 2026 Tasihi89）。`app/` 中的程序是原作的修改版（DSH 后端适配 + 页面文案），版权归原作者；其余为本仓库新增内容，同样以 MIT 许可发布。
+MIT。本项目沿用原作 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 MIT License（见 `LICENSE`，Copyright (c) 2026 Tasihi89）。`app/` 中的程序基于原作及 Windows 适配分支 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)（MIT）修改（DSH 后端适配 + 页面文案），版权归原作者；其余为本仓库新增内容，同样以 MIT 许可发布。
