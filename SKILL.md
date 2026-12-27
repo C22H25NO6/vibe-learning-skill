@@ -7,29 +7,34 @@ description: 把一份资料（PDF、图片、DOCX、文本或一个主题）做
 
 把资料做成一个本地网页学习项目：一问一答，每个回答配一张 AI 画的图（SVG），讲有先后的事时分页边讲边画；可以选中文字追问、加备注、做复述。
 
-## 前置条件
+**这个 skill 自带 Vibe Learning 程序（`app/`）和 DSH profile 模板（`setup/dsh-profile-vibe/`），不用另外克隆 Vibe Learning，也不用改 DSH 本体。**
 
-- DSH 已安装并登录（提供 `dsh` 命令）。DSH 侧只需一个 `vibe` profile（见 `setup/`）。
-- Vibe Learning 已接好 DSH 后端（见 `setup/README.md`）。设置环境变量 `VIBE_LEARNING_DIR` 指向它的目录；若已按上游默认装好，也可在 `~/.claude/skills/vibe-learning`。
-- Node.js 18+；Chrome 或 Edge（后台预生成问答、页面检查用）。
+下文 `<本 skill 目录>` 就是加载 skill 时给出的 Base directory（例如 `~/.dsh/skills/vibe-learning`）；把下面命令里的占位符换成真实路径。
+
+## 首次使用（每次更新后也跑一次）
+
+```powershell
+node "<本 skill 目录>\setup\setup.mjs"
+```
+
+它会：把 `vibe` profile 写到 `$DSH_HOME/profiles/vibe`（默认 `~/.dsh/profiles/vibe`），并检查能否找到 DSH 命令。应看到“已准备 DSH profile”“DSH 可执行”。
+
+如果提示找不到 DSH 命令：
+
+- 用 **DSH 桌面版**：在应用菜单里点「**管理 dsh 命令… → 安装**」，再重跑一次 `setup.mjs`（或直接用默认安装目录下的 `dsh.cmd`，`app/platform.mjs` 已自动查找）；仍不行就设环境变量 `VIBE_LEARNING_DSH` 指向 `dsh.cmd` / `dsh` 的完整路径。
+- 用 **npm CLI**：`npm i -g @deepseek-ai/dsh`，确认新终端里 `dsh --version` 能跑通。
+
+## 环境
+
+- Windows / macOS / Linux，Node.js ≥ 18，Chrome 或 Edge（后台预生成问答用）。
 - 数据目录默认 `~/.vibe-learning`（可用 `VIBE_LEARNING_HOME` 改）；服务默认 `http://127.0.0.1:4178`（可用 `VIBE_LEARNING_PORT` 改）。
-- **不要修改 DSH 本体**；所有适配都在 Vibe Learning 目录和 `vibe` profile 里。
-
-下文用 `$VIBE_DIR` 表示 Vibe Learning 目录，`<本 skill 目录>` 表示这个 SKILL.md 所在目录。
-
-## 固定路径
-
-- 服务入口：`$VIBE_DIR/serve.mjs`
-- 学习项目数据：`<数据目录>/<slug>/`（`topic.json`、`data/qa/*.json`、`files/`）
-- 预生成问答脚本：`<本 skill 目录>/scripts/vibe-ask-multi.mjs`
-- 页面检查：`$VIBE_DIR/check.mjs`
-- 建议的资料源目录：`~/<slug>-src/`（项目 `sources` 用绝对路径引用它）
+- 可选：`VIBE_LEARNING_DIR` 指向别的 Vibe Learning 程序目录（不设就用本 skill 的 `app/`）。
 
 ## 流程
 
 ### 1. 整理资料源
 
-- PDF：用渲染工具把各页转成 PNG（扫描件没有文字层，必须渲染）；扫描件最好再整理一份 `文字版.md`（题目/正文/参考答案）作为文本来源，模型读起来更快更准。
+- PDF：用渲染工具把各页转成 PNG（扫描件没有文字层，必须渲染）；扫描件最好再整理一份 `文字版.md`（题目/正文/参考答案）作为文本来源，模型读得更快更准。
 - DOCX：转成文本后整理成 Markdown。
 - 文本/主题：直接写 Markdown。
 - `topic.json` 的 `sources` 每项写成 `{ "path": "绝对路径", "note": "一句话说明" }`。
@@ -56,16 +61,17 @@ description: 把一份资料（PDF、图片、DOCX、文本或一个主题）做
 
 ### 3. 启动服务（后台）
 
-Windows PowerShell：
+先用 `setup.mjs` 检查过环境。Windows PowerShell：
 
 ```powershell
 $env:VIBE_LEARNING_HOME = "$HOME\.vibe-learning"
 $env:VIBE_LEARNING_PORT = '4178'
 $env:VIBE_LEARNING_NO_OPEN = '1'
-node "$env:VIBE_LEARNING_DIR\serve.mjs" run
+$app = if ($env:VIBE_LEARNING_DIR) { $env:VIBE_LEARNING_DIR } else { "<本 skill 目录>\app" }
+node "$app\serve.mjs" run
 ```
 
-macOS/Linux 同理（`export VIBE_LEARNING_...`）。验证：请求 `http://127.0.0.1:4178/__vl` 返回 `app: "vibe-learning"`。服务已在跑就不要重复起。
+验证：请求 `http://127.0.0.1:4178/__vl` 返回 `app: "vibe-learning"`。服务已在跑就不要重复起。
 
 ### 4. 预生成问答（“点开就是分步图”）
 
@@ -78,22 +84,35 @@ node "<本 skill 目录>\scripts\vibe-ask-multi.mjs" "http://127.0.0.1:4178/<slu
 - 脚本用无头 Chrome/Edge 打开项目页，逐条提交并等回答写完、截图。
 - 每条通常 1.5–3 分钟（读扫描图较慢，有文字版更快），4 条可能十分钟以上；用后台任务跑并等待，不要重复启动同一批问题。
 - 完成后读 `<数据目录>/<slug>/data/qa/*.json`，确认每个 `blocks` 里都有 `view`（`draw`/`steps`）。
-- 可选：`node "$env:VIBE_LEARNING_DIR\check.mjs" "<项目目录>"` 做四种视口的交互检查（缺 starters/brief 只会警告）。
+- 可选：`node "$app\check.mjs" "<项目目录>"` 做四种视口的交互检查。
 
 ### 5. 收尾：自动弹出项目页
 
 ```powershell
 $env:VIBE_LEARNING_HOME = "$HOME\.vibe-learning"
 $env:VIBE_LEARNING_PORT = '4178'
-node "$env:VIBE_LEARNING_DIR\serve.mjs" <slug>
+$app = if ($env:VIBE_LEARNING_DIR) { $env:VIBE_LEARNING_DIR } else { "<本 skill 目录>\app" }
+node "$app\serve.mjs" <slug>
 ```
 
-这条会在**默认浏览器里自动打开** `http://127.0.0.1:4178/<slug>/`。然后告诉用户：项目已打开、已有哪些问答、怎么翻图/追问/复述。
+这条会在**默认浏览器里自动打开** `http://127.0.0.1:4178/<slug>/`。如果没弹出来，用系统命令兜底：
 
-关闭服务（可选）：同一组环境变量下运行 `node "$env:VIBE_LEARNING_DIR\serve.mjs" stop`。
+```powershell
+Start-Process "http://127.0.0.1:4178/<slug>/"     # Windows；macOS 用 open，Linux 用 xdg-open
+```
+
+然后告诉用户：项目已打开、已有哪些问答、怎么翻图/追问/复述。
+
+关闭服务（可选）：同一组环境变量下运行 `node "$app\serve.mjs" stop`。
+
+## 使用时的常见问题
+
+- **框选文字没有出现「问 DeepSeek」**：只有选中**回答正文**（已有问答）才会出现小工具条；没有回答时先去输入框提问。标签是「问 DeepSeek」。
+- **输入框提问回「找不到 dsh 命令」**：说明服务没找到 DSH 可执行文件。按上面「首次使用」检查：桌面版点「管理 dsh 命令… → 安装」，或设 `VIBE_LEARNING_DSH`，然后重启服务。
+- **斜杠菜单里看不到 `/vibe-learning`**：刷新一次页面（F5）或新开会话即可；也可以直接自然语言说“用 vibe-learning 技能……”。
 
 ## 说明
 
-- 提示词、回答格式、页面样式都在 Vibe Learning 目录里；本 skill 只负责流程。
+- 提示词、回答格式、页面样式都在 `app/` 里；本 skill 负责流程。
 - 生成期间页面每 2 秒自动刷新，开着页面也能看到新问答出现。
-- 交互：`steps` 图点「下一步」翻页；选中文字可「问 AI」加备注；回答右上角图标是「复述」。
+- 交互：`steps` 图点「下一步」翻页；选中文字可「问 DeepSeek」加备注；回答右上角图标是「复述」。

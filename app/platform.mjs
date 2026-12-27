@@ -32,41 +32,98 @@ export function spawnClaude(args, options = {}) {
   return spawn(command.file, [...command.args, ...args], { ...options, windowsHide: true });
 }
 
+const dshWinPaths = (env) => {
+  const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const pf = env.ProgramFiles || env.PROGRAMFILES || 'C:\\Program Files';
+  const pf86 = env['ProgramFiles(x86)'] || env['PROGRAMFILES(X86)'] || '';
+  const appdata = env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  return [
+    path.join(local, 'Programs', 'DeepSeek Harness', 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd'),
+    path.join(local, 'Programs', 'DeepSeek Harness', 'bin', 'dsh.cmd'),
+    path.join(local, 'DeepSeek Harness', 'bin', 'dsh.cmd'),
+    path.join(pf, 'DeepSeek Harness', 'bin', 'dsh.cmd'),
+    ...(pf86 ? [path.join(pf86, 'DeepSeek Harness', 'bin', 'dsh.cmd')] : []),
+    path.join(appdata, 'npm', 'dsh.cmd'),
+    path.join(appdata, 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
+  ];
+};
+
+// 桌面版/自定义安装的 .cmd 里往往写着真实的 node 与 bin.js 路径；能拆出来就绕开 cmd.exe
+function readCmdShim(file) {
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    const dir = path.dirname(file);
+    const expand = (s) => s.replace(/%dp0%\\?|%~dp0\\?/gi, dir + path.sep);
+    const m = text.match(/(["']?)([^"'\r\n]+?\.js)\1/i);
+    if (!m) return null;
+    let js = expand(m[2].trim());
+    if (!path.isAbsolute(js)) js = path.resolve(dir, js);
+    if (!fs.existsSync(js)) return null;
+    const nm = text.match(/(["']?)([^"'\r\n]*?(?:node|electron)(?:\.exe)?)\1/i);
+    let node = process.execPath;
+    if (nm) {
+      let cand = expand(nm[2].trim());
+      if (!path.isAbsolute(cand)) cand = path.resolve(dir, cand);
+      if (/\.exe$/i.test(cand) && fs.existsSync(cand)) node = cand;
+    }
+    return { file: node, args: [js] };
+  } catch { return null; }
+}
+
 export function dshCommand(env = process.env) {
   const win = process.platform === 'win32';
-  const override = env.VIBE_LEARNING_DSH;
-  const candidates = [];
-  if (override) candidates.push(override);
-  const dirs = (env.PATH || env.Path || '').split(path.delimiter).filter(Boolean);
-  if (win) {
-    for (const d of dirs) candidates.push(path.join(d, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
-    candidates.push(path.join(env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
-  } else {
-    for (const d of dirs) {
-      candidates.push(path.join(d, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
-      candidates.push(path.resolve(d, '..', 'lib', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
+  const isFile = (f) => { try { return !!f && fs.statSync(f).isFile(); } catch { return false; } };
+  // 1) 显式覆盖：VIBE_LEARNING_DSH 可以是 bin.js，也可以是 dsh / dsh.cmd
+  if (env.VIBE_LEARNING_DSH) {
+    const f = env.VIBE_LEARNING_DSH;
+    if (/\.js$/i.test(f) && isFile(f)) return { file: process.execPath, args: [f] };
+    if (isFile(f)) {
+      if (win && /\.(cmd|bat)$/i.test(f)) return readCmdShim(f) || { file: f, args: [], shell: true };
+      return { file: f, args: [] };
     }
-    candidates.push('/usr/local/lib/node_modules/@deepseek-ai/dsh/lib/bin.js');
-    candidates.push(path.join(os.homedir(), '.npm-global', 'lib', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
   }
-  for (const f of candidates) {
-    try { if (!f || !fs.statSync(f).isFile()) continue; } catch { continue; }
-    if (/\.js$/i.test(f)) return { file: process.execPath, args: [f] };
-    if (win && /\.(cmd|bat)$/i.test(f)) {
-      const cli = path.join(path.dirname(f), 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
-      if (fs.existsSync(cli)) return { file: process.execPath, args: [cli] };
-      continue;
+  // 2) 当前 DSH 进程给的路径：任何 DSH 表层（Web/桌面）的子进程都带着
+  if (env.DSH_INSTALL_DIR && env.DSH_NODE_EXECUTABLE) {
+    const cli = path.join(env.DSH_INSTALL_DIR, 'lib', 'bin.js');
+    if (isFile(cli) && isFile(env.DSH_NODE_EXECUTABLE)) return { file: env.DSH_NODE_EXECUTABLE, args: [cli] };
+  }
+  // 3) PATH、桌面版安装目录、npm 全局
+  const dirs = (env.PATH || env.Path || '').split(path.delimiter).filter(Boolean);
+  const cands = [];
+  for (const d of dirs) {
+    if (win) {
+      cands.push(path.join(d, 'dsh.cmd'), path.join(d, 'dsh.exe'), path.join(d, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
+    } else {
+      cands.push(path.join(d, 'dsh'), path.join(d, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
     }
+  }
+  if (win) cands.push(...dshWinPaths(env));
+  else {
+    cands.push('/usr/local/lib/node_modules/@deepseek-ai/dsh/lib/bin.js');
+    cands.push('/opt/homebrew/lib/node_modules/@deepseek-ai/dsh/lib/bin.js');
+    cands.push(path.join(os.homedir(), '.npm-global', 'lib', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'));
+  }
+  for (const f of cands) {
+    if (!isFile(f)) continue;
+    if (/\.js$/i.test(f)) return { file: process.execPath, args: [f] };
+    if (win && /\.(cmd|bat)$/i.test(f)) return readCmdShim(f) || { file: f, args: [], shell: true };
     if (!win) return { file: f, args: [] };
   }
-  const e = new Error('找不到可运行的 DSH。请安装 @deepseek-ai/dsh，或用 VIBE_LEARNING_DSH 指定 dsh 的 bin.js。');
+  const e = new Error('找不到可运行的 DSH。DSH 桌面版请在应用菜单里点「管理 dsh 命令… → 安装」；或安装 @deepseek-ai/dsh，或用 VIBE_LEARNING_DSH 指定 dsh 的 bin.js。');
   e.code = 'ENOENT';
   throw e;
 }
 
+function quoteWinArg(a) { return '"' + String(a).replace(/"/g, '""') + '"'; }
+
 export function spawnDsh(args, options = {}) {
   const command = dshCommand(options.env);
-  return spawn(command.file, [...command.args, ...args], { ...options, windowsHide: true });
+  const full = [...command.args, ...args];
+  if (command.shell && process.platform === 'win32') {
+    const line = `"` + [command.file, ...full].map(quoteWinArg).join(' ') + `"`;
+    return spawn('cmd.exe', ['/d', '/s', '/c', line], { ...options, windowsVerbatimArguments: true, windowsHide: true });
+  }
+  return spawn(command.file, full, { ...options, windowsHide: true });
 }
 
 // 从 DSH 会话里启动时，别让子进程以为自己在嵌套会话里
@@ -119,7 +176,14 @@ export function openBrowser(url) {
     const u = new URL(url);
     if (u.protocol !== 'http:' || u.hostname !== '127.0.0.1') throw new Error('只打开本机学习页');
     const command = 'Start-Process -FilePath ' + "'" + url.replaceAll("'", "''") + "'";
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')], { windowsHide: true }, e => { if (e) console.error('请手动打开：' + url); });
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')], { windowsHide: true }, e => {
+      if (!e) return;
+      // 有些环境里 powershell 不可用或被拦：换 cmd start，再不行用 explorer
+      execFile('cmd.exe', ['/d', '/c', 'start', '', url], { windowsHide: true }, e2 => {
+        if (!e2) return;
+        execFile('explorer.exe', [url], { windowsHide: true }, e3 => { if (e3) console.error('请手动打开：' + url); });
+      });
+    });
   } else {
     execFile(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], e => { if (e) console.error('请手动打开：' + url); });
   }
