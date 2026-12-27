@@ -1,0 +1,77 @@
+# Vibe Learning 专用 profile：headless 模板 + 学习导师人设 + 裁剪工具
+- id: system-prompt
+  config:
+    personaPrefix: >-
+      You are a learning tutor powered by the {{model}} model.
+
+# 恢复保存的登录凭据（headless 默认关闭；不加这三行账号登录用不了）
+- id: credentials
+  disabled: false
+- id: authorization
+  disabled: false
+- id: deepseek-account
+  disabled: false
+
+# 不能运行命令
+- id: tool-bash
+  disabled: true
+- id: tool-pwsh
+  disabled: true
+- id: tool-jobs
+  disabled: true
+- id: jobs
+  disabled: true
+
+# 不需要子 agent / 工作流 / 定时 / 技能 / 插件管理 / 待办 / 目标
+- id: subagent
+  disabled: true
+- id: subagent-spawn-in-process
+  disabled: true
+- id: subagent-fork-in-process
+  disabled: true
+- id: tool-subagent
+  disabled: true
+- id: tool-subagent-fork
+  disabled: true
+- id: tool-subagent-control
+  disabled: true
+- id: tool-agent-team
+  disabled: true
+- id: agent-team
+  disabled: true
+- id: workflow-ptc
+  disabled: true
+- id: tool-workflow
+  disabled: true
+- id: tool-todo
+  disabled: true
+- id: tool-goal
+  disabled: true
+- id: goal
+  disabled: true
+- id: goal-round-driver
+  disabled: true
+- id: tool-skill
+  disabled: true
+- id: skill-filesystem
+  disabled: true
+- id: skill
+  disabled: true
+- id: tool-plugin-manager
+  disabled: true
+- id: plugin-manager
+  disabled: true
+- id: plugin-package-inventory-deepseek
+  disabled: true
+- id: tool-working-directory
+  disabled: true
+
+# 学习页的材料全在提示词里，不读项目里的 AGENTS.md 之类
+- id: agent-instructions
+  disabled: true
+
+# 额外的会话标题生成用不到
+- id: session-title-llm
+  disabled: true
+- id: command-goal
+  disabled: true

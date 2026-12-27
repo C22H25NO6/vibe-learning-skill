@@ -1,0 +1,8 @@
+{
+    "version":  "1.0.0",
+    "name":  "vibe-learning-skill",
+    "description":  "DSH skill: build interactive Vibe Learning projects from materials",
+    "type":  "module",
+    "license":  "MIT",
+    "private":  true
+}
