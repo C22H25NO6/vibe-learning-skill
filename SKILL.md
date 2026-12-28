@@ -103,7 +103,29 @@ Start-Process "http://127.0.0.1:4178/<slug>/"     # Windows；macOS 用 open，L
 
 然后告诉用户：项目已打开、已有哪些问答、怎么翻图/追问/复述。
 
-关闭服务（可选）：同一组环境变量下运行 `node "$app\serve.mjs" stop`。
+### 6. 每次交付都必须附上「启动 / 关闭」和一句询问
+
+最终回复里每次都写清楚下面三样（无论项目多大）：
+
+1. **如何启动**（项目页 / 首页）：
+   ```powershell
+   $app = if ($env:VIBE_LEARNING_DIR) { $env:VIBE_LEARNING_DIR } else { "<本 skill 目录>\app" }
+   node "$app\serve.mjs" <slug>     # 启动服务并打开这个项目（服务已在跑时只打开页面）
+   node "$app\serve.mjs"            # 只打开首页
+   ```
+   macOS/Linux 用同样的 `node` 命令，`$app` 换成对应路径（如 `$HOME/.dsh/skills/vibe-learning/app`）。
+2. **如何关闭**：
+   ```powershell
+   node "$app\serve.mjs" stop
+   ```
+3. **询问用户是否需要一键启动/关闭脚本**，例如照这句问：
+   > 要不要我帮你做这个项目的一键启动 / 关闭脚本（Windows 桌面快捷方式或 `.bat`，macOS 用 `.command`）？
+
+**不要擅自创建**一键脚本，等用户明确说要再做。用户同意后：
+
+- Windows：两个 `.bat`（或桌面快捷方式）。`start-<slug>.bat` 里写 `node "<skill目录>\app\serve.mjs" <slug>`；`stop-<slug>.bat` 里写 `node "<skill目录>\app\serve.mjs" stop`。路径用绝对路径，必要时先确认 `node` 的位置（`where node`）。
+- macOS/Linux：`.command` / `.sh` 脚本，加执行权限（`chmod +x`）。
+- 脚本里不要写死数据目录以外的用户隐私，数据默认仍在 `~/.vibe-learning`。
 
 ## 使用时的常见问题
 
