@@ -75,3 +75,11 @@
   disabled: true
 - id: command-goal
   disabled: true
+
+# 页面每次提问都会起一个 headless 会话；不落盘，避免在 DSH 里堆出“未分组”对话
+- id: session-persistence-jsonl
+  disabled: true
+- id: session-query-sqlite
+  disabled: true
+- id: session-projection-cache
+  disabled: true
