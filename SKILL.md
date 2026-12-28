@@ -103,29 +103,27 @@ Start-Process "http://127.0.0.1:4178/<slug>/"     # Windows；macOS 用 open，L
 
 然后告诉用户：项目已打开、已有哪些问答、怎么翻图/追问/复述。
 
-### 6. 每次交付都必须附上「启动 / 关闭」和一句询问
+### 6. 启动/关闭说明与一键脚本（首次询问一次）
 
-最终回复里每次都写清楚下面三样（无论项目多大）：
+每次交付都要写：**项目地址**（创建完会自动弹出）、**如何再次打开**、**如何关闭**。  
+「要不要做一键脚本」只在**这台机器第一次制作项目**时问一次，用 `<数据目录>/launcher.json`（默认 `~/.vibe-learning/launcher.json`，随 `VIBE_LEARNING_HOME`）记录选择：
 
-1. **如何启动**（项目页 / 首页）：
-   ```powershell
-   $app = if ($env:VIBE_LEARNING_DIR) { $env:VIBE_LEARNING_DIR } else { "<本 skill 目录>\app" }
-   node "$app\serve.mjs" <slug>     # 启动服务并打开这个项目（服务已在跑时只打开页面）
-   node "$app\serve.mjs"            # 只打开首页
-   ```
-   macOS/Linux 用同样的 `node` 命令，`$app` 换成对应路径（如 `$HOME/.dsh/skills/vibe-learning/app`）。
-2. **如何关闭**：
-   ```powershell
-   node "$app\serve.mjs" stop
-   ```
-3. **询问用户是否需要一键启动/关闭脚本**，例如照这句问：
-   > 要不要我帮你做这个项目的一键启动 / 关闭脚本（Windows 桌面快捷方式或 `.bat`，macOS 用 `.command`）？
-
-**不要擅自创建**一键脚本，等用户明确说要再做。用户同意后：
-
-- Windows：两个 `.bat`（或桌面快捷方式）。`start-<slug>.bat` 里写 `node "<skill目录>\app\serve.mjs" <slug>`；`stop-<slug>.bat` 里写 `node "<skill目录>\app\serve.mjs" stop`。路径用绝对路径，必要时先确认 `node` 的位置（`where node`）。
-- macOS/Linux：`.command` / `.sh` 脚本，加执行权限（`chmod +x`）。
-- 脚本里不要写死数据目录以外的用户隐私，数据默认仍在 `~/.vibe-learning`。
+- 文件不存在或 `asked` 不是 `true` → 第一次：在最终回复里问一次：
+  > 要不要创建一键启动/关闭脚本？双击「Vibe Learning 启动」会启动服务并打开学习主页（之后所有项目都在首页里），「Vibe Learning 停止」关服务。
+  - 用户同意：运行 `node "<本 skill 目录>/scripts/make-launcher.mjs"`（Windows 在桌面创建两个 `.lnk`，macOS/Linux 创建 `.command` 文件，并写入 `launcher.json`）。
+  - 用户不要：运行 `node "<本 skill 目录>/scripts/make-launcher.mjs" --decline`（记录“已询问”，以后不再问）。
+  - 还没得到同意时**不要**创建脚本。
+- `asked` 已是 `true` → 以后制作项目**不再询问**，也不要重复创建。交付里按记录说明：
+  - `created: true`：再次打开 = 双击「Vibe Learning 启动」→ 在首页点这个项目；关闭 = 双击「Vibe Learning 停止」。
+  - `created: false`（用户拒绝了）：给手动命令：
+    ```powershell
+    $app = if ($env:VIBE_LEARNING_DIR) { $env:VIBE_LEARNING_DIR } else { "<本 skill 目录>\app" }
+    node "$app\serve.mjs" <slug>     # 启动服务并打开这个项目
+    node "$app\serve.mjs"            # 只打开首页
+    node "$app\serve.mjs" stop       # 关闭服务
+    ```
+- 用户以后主动要脚本时，随时运行 `node "<本 skill 目录>/scripts/make-launcher.mjs"` 创建（会把记录更新为 `created: true`）。
+- 一键脚本是**全局**的：启动 = 启动服务并打开学习主页，不是某个项目专属；项目页创建完会自动弹出。
 
 ## 使用时的常见问题
 
