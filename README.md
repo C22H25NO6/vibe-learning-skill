@@ -87,6 +87,10 @@ node "$app\serve.mjs" stop     # 关掉服务
 - 每次生成约 1.5–3 分钟（读扫描图片更慢）；建议给一份文字版资料源。
 - 若只装 DSH 桌面版且未注册 `dsh` 命令，首次仍可能需要用应用菜单「管理 dsh 命令… → 安装」或设置 `VIBE_LEARNING_DSH`；其余安装步骤已自带。
 
+## 更新日志
+
+见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 许可
 
 MIT。本项目沿用原作 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 MIT License（见 `LICENSE`，Copyright (c) 2026 Tasihi89）。`app/` 中的程序基于原作及 Windows 适配分支 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)（MIT）修改（DSH 后端适配 + 页面文案），版权归原作者；其余为本仓库新增内容，同样以 MIT 许可发布。
